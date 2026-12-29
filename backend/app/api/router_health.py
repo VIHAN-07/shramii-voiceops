@@ -39,6 +39,11 @@ def health_check() -> dict[str, Any]:
     else:
         overall = "unhealthy"
 
+    if settings.app_env == "production":
+        for service in (pg, mongo, chroma):
+            if "error" in service:
+                service["error"] = "Check the service logs for details."
+
     return {
         "status": overall,
         "app_name": settings.app_name,
