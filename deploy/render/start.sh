@@ -4,7 +4,17 @@ set -euo pipefail
 : "${DATABASE_URL:?Set the PostgreSQL connection string}"
 : "${MONGODB_URL:?Set the MongoDB Atlas connection string}"
 : "${RENDER_EXTERNAL_URL:?Expected an HTTPS deployment URL}"
-: "${VOICEOPS_PASSWORD_HASH:?Set a bcrypt hash for the voiceops demo login}"
+
+if [[ -z "${VOICEOPS_PASSWORD_HASH:-}" ]]; then
+    : "${VOICEOPS_PASSWORD:?Set or generate a demo login password in the host environment}"
+    if (( ${#VOICEOPS_PASSWORD} < 24 || ${#VOICEOPS_PASSWORD} > 72 )); then
+        echo 'Expected a generated demo password between 24 and 72 characters.' >&2
+        exit 1
+    fi
+    VOICEOPS_PASSWORD_HASH=$(printf '%s\n' "$VOICEOPS_PASSWORD" | caddy hash-password --bcrypt-cost 10)
+fi
+unset VOICEOPS_PASSWORD
+export VOICEOPS_PASSWORD_HASH
 
 if [[ ! "$RENDER_EXTERNAL_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
     echo 'Expected an HTTPS origin without a path.' >&2
