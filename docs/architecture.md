@@ -42,7 +42,7 @@ flowchart TB
   end
 
   Pages <-->|"HTTPS JSON"| Routers
-  Pages <--|"EventSource"| SSE
+  SSE -->|"EventSource"| Pages
   Routers --> WF
   WF <--> CP
   CP --> PG
