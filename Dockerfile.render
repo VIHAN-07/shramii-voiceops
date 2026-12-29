@@ -1,0 +1,40 @@
+FROM node:20-alpine AS frontend
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+ENV VITE_API_BASE_URL=/api/v1
+RUN npm run build
+
+FROM caddy:2-alpine AS gateway
+
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    APP_ENV=production \
+    LLM_MODE=mock \
+    LANGSMITH_TRACING=false \
+    EMBEDDING_MODE=hash_fallback \
+    CHROMA_PERSIST_DIR=/app/chroma_data
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home appuser \
+    && install -d -o appuser -g appuser /app/chroma_data
+WORKDIR /app/backend
+COPY backend/requirements.txt ./
+RUN grep -vi '^sentence-transformers' requirements.txt > /tmp/requirements-lite.txt \
+    && pip install -r /tmp/requirements-lite.txt \
+    && rm /tmp/requirements-lite.txt
+
+COPY backend/ /app/backend/
+COPY data/ /app/data/
+COPY --from=frontend /src/dist/ /app/frontend/
+COPY --from=gateway /usr/bin/caddy /usr/local/bin/caddy
+COPY deploy/render/ /app/deploy/
+
+USER appuser
+EXPOSE 10000
+ENTRYPOINT ["/usr/bin/tini", "--", "/bin/bash", "/app/deploy/start.sh"]

@@ -1,0 +1,42 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:10000} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+
+	handle /healthz {
+		respond 204
+	}
+
+	handle {
+		basic_auth bcrypt VoiceOps {
+			voiceops {$VOICEOPS_PASSWORD_HASH}
+		}
+
+		@api path /api/v1 /api/v1/* /docs /docs/* /redoc /openapi.json
+		handle @api {
+			@foreignWrite {
+				method POST PUT PATCH DELETE
+				not header Origin {$CORS_ORIGINS}
+			}
+			respond @foreignWrite 403
+			reverse_proxy 127.0.0.1:8000 {
+				header_up -Authorization
+				header_up X-Forwarded-Proto https
+				flush_interval -1
+			}
+		}
+
+		handle {
+			root * /app/frontend
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}
