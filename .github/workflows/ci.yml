@@ -1,0 +1,202 @@
+name: Shramii VoiceOps CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Leak Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure .env is not tracked
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env must never be committed to git!"
+            exit 1
+          fi
+          echo "OK: .env is not tracked."
+
+      - name: Scan tracked files for secret patterns
+        run: |
+          PATTERN='(lsv2_[A-Za-z0-9_]{12,}|AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+          MATCHES="$(git grep -nIE "$PATTERN" -- ':!.env.example' ':!.github/workflows/ci.yml' ':!backend/app/core/security.py' ':!*.png' ':!*.pdf' ':!*.svg' ':!package-lock.json' || true)"
+          if [ -n "$MATCHES" ]; then
+            echo "::error::Potential secret leaked in tracked files!"
+            echo "$MATCHES" | sed -E 's/(lsv2_|AIza|AQ\.|sk-)[A-Za-z0-9_.-]+/\1[REDACTED]/g'
+            exit 1
+          fi
+          echo "OK: No hardcoded secret patterns detected."
+
+  backend:
+    name: Backend Lint, Schema & Pytest (Mock Mode)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: voiceops
+          POSTGRES_PASSWORD: voiceops
+          POSTGRES_DB: voiceops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U voiceops -d voiceops"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -q 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      APP_ENV: test
+      LLM_MODE: mock
+      LANGSMITH_TRACING: "false"
+      EMBEDDING_MODE: hash_fallback
+      DATABASE_URL: postgresql+psycopg://voiceops:voiceops@localhost:5432/voiceops
+      MONGODB_URL: mongodb://localhost:27017
+      MONGODB_DB_NAME: shramii_voiceops_ci
+      CHROMA_PERSIST_DIR: /tmp/chroma_ci
+      PYTHONPATH: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies (fast CI without PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          grep -vi '^sentence-transformers' backend/requirements.txt > /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt ruff
+          rm -f /tmp/requirements-ci.txt
+
+      - name: Syntax compile check
+        run: python -m compileall -q backend/app scripts
+
+      - name: Ruff lint check
+        run: |
+          ruff check --select E9,F63,F7,F82 backend/app scripts
+          ruff check backend/app scripts || echo "::warning::Non-blocking Ruff style findings detected"
+
+      - name: Run Alembic migrations (if configured)
+        run: |
+          if [ -f backend/migrations/alembic.ini ]; then
+            (cd backend && alembic -c migrations/alembic.ini upgrade head)
+          elif [ -f backend/alembic.ini ]; then
+            (cd backend && alembic upgrade head)
+          else
+            echo "No alembic.ini found; skipping migration step."
+          fi
+
+      - name: Validate fine-tuning JSONL schema
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("backend").resolve()))
+          from app.schemas.contracts import DetailExtraction
+
+          jsonl_path = Path("data/fine_tuning_samples.jsonl")
+          if not jsonl_path.exists():
+              print("WARNING: data/fine_tuning_samples.jsonl not found; skipping.")
+              sys.exit(0)
+
+          lines = [line for line in jsonl_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(lines) == 10, f"Expected exactly 10 JSONL samples, got {len(lines)}"
+
+          for idx, raw in enumerate(lines, start=1):
+              obj = json.loads(raw)
+              assert isinstance(obj, dict), f"Line {idx} must be a JSON object"
+              # Extract structured DetailExtraction target regardless of chat/completion wrapper
+              candidate = None
+              if "messages" in obj and isinstance(obj["messages"], list):
+                  for msg in reversed(obj["messages"]):
+                      if msg.get("role") == "assistant":
+                          content = msg.get("content", "")
+                          candidate = json.loads(content) if isinstance(content, str) else content
+                          break
+              else:
+                  for key in ("expected_output", "output", "response", "completion", "target", "label"):
+                      if key in obj:
+                          val = obj[key]
+                          candidate = json.loads(val) if isinstance(val, str) else val
+                          break
+              if candidate is None:
+                  candidate = obj
+              DetailExtraction.model_validate(candidate)
+
+          print(f"OK: Validated {len(lines)} fine-tuning JSONL samples against DetailExtraction schema.")
+          PY
+
+      - name: Run pytest suite
+        run: pytest backend/tests -v --tb=short
+
+  frontend:
+    name: Frontend Typecheck, Vitest & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run Vitest unit tests
+        run: |
+          if node -e "const p = require('./package.json'); process.exit(((p.devDependencies && p.devDependencies.vitest) || (p.dependencies && p.dependencies.vitest)) ? 0 : 1)"; then
+            npx vitest run
+          else
+            echo "vitest not installed yet; skipping."
+          fi
+
+      - name: Production Vite build
+        run: npm run build
+
+  docker-validate:
+    name: Validate Docker Compose Config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml without .env
+        run: docker compose config -q

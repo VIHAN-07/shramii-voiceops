@@ -1,0 +1,46 @@
+# Shramii VoiceOps — Backend Python Dependencies (Python 3.11+)
+# Compatible version ranges designed to avoid resolver conflicts across
+# LangChain 0.3/1.x, LangGraph, Google GenAI, and ChromaDB.
+#
+# Docker note: backend/Dockerfile pre-installs CPU-only PyTorch from
+# https://download.pytorch.org/whl/cpu BEFORE installing this file so
+# sentence-transformers does NOT pull multi-GB CUDA wheels.
+# For ultra-fast local/CI setups without embeddings, set EMBEDDING_MODE=hash_fallback
+# and optionally skip sentence-transformers.
+
+# --- Core Web API & Settings ---
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+pydantic>=2.9,<3
+pydantic-settings>=2.6,<3
+python-dotenv>=1.0
+tzdata>=2024.1
+
+# --- Relational & Document Databases ---
+sqlalchemy>=2.0.30,<2.1
+alembic>=1.14,<2.0
+psycopg[binary]>=3.2,<4
+psycopg-pool>=3.2,<4
+pymongo>=4.8,<5
+
+# --- LangGraph, LangChain, Gemini & Observability ---
+langgraph>=0.2.50,<1.2
+langgraph-checkpoint-postgres>=2.0
+langchain>=0.3,<1.2
+langchain-core>=0.3.20,<2.0
+langchain-community>=0.3
+langchain-google-genai>=2.0
+langsmith>=0.1.147
+
+# --- RAG & Vector Store ---
+chromadb>=0.5.15
+sentence-transformers>=3.0
+
+# --- HTTP & Resilience ---
+httpx>=0.27
+tenacity>=8.5
+
+# --- Testing & Documentation Generation ---
+pytest>=8.3
+pytest-asyncio>=0.24
+reportlab>=4.2

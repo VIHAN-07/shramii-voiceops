@@ -1,0 +1,45 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	load_context(load_context)
+	calling_agent(calling_agent)
+	detail_agent(detail_agent)
+	rag_retrieval(rag_retrieval)
+	clarification_node(clarification_node)
+	safety_escalation(safety_escalation)
+	decision_agent(decision_agent)
+	human_review_interrupt(human_review_interrupt)
+	persist_and_schedule(persist_and_schedule)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> load_context;
+	calling_agent -. &nbsp;await&nbsp; .-> __end__;
+	calling_agent -.-> decision_agent;
+	calling_agent -.-> detail_agent;
+	calling_agent -.-> human_review_interrupt;
+	calling_agent -.-> persist_and_schedule;
+	calling_agent -.-> rag_retrieval;
+	calling_agent -.-> safety_escalation;
+	clarification_node --> persist_and_schedule;
+	decision_agent -.-> clarification_node;
+	decision_agent -.-> human_review_interrupt;
+	decision_agent -.-> persist_and_schedule;
+	detail_agent -.-> clarification_node;
+	detail_agent -.-> decision_agent;
+	detail_agent -.-> human_review_interrupt;
+	detail_agent -.-> persist_and_schedule;
+	detail_agent -.-> rag_retrieval;
+	detail_agent -.-> safety_escalation;
+	human_review_interrupt --> persist_and_schedule;
+	load_context --> calling_agent;
+	rag_retrieval -.-> human_review_interrupt;
+	rag_retrieval -.-> persist_and_schedule;
+	rag_retrieval -.-> safety_escalation;
+	safety_escalation --> human_review_interrupt;
+	persist_and_schedule --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

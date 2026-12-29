@@ -1,0 +1,46 @@
+{
+  "doc_id": "faq-mock-inspection-price-list",
+  "title": "Mock Inspection Fee Summary and Repair Warranty Policy",
+  "category": "pricing_inspection",
+  "language": "en",
+  "disclaimer": "Fictional mock fee schedule for Shramii VoiceOps demo. NO fixed total repair costs are listed for undiagnosed appliances.",
+  "inspection_fee_inr": 249,
+  "inspection_fee_waived": false,
+  "currency": "INR",
+  "final_repair_cost_policy": "UNKNOWN_BEFORE_PHYSICAL_DIAGNOSIS",
+  "human_quote_required": true,
+  "entries": [
+    {
+      "item": "Standard Diagnostic Visit & Inspection Fee (all 6 supported appliances)",
+      "appliances": ["washing_machine", "refrigerator", "ac", "microwave", "geyser", "ro_purifier"],
+      "fee_inr": 249,
+      "fee_type": "inspection_and_diagnosis_only",
+      "waived": false,
+      "notes": "Covers technician visit and physical fault diagnosis for one appliance. Does NOT include repair labor or spare parts. Final repair cost is quoted ONLY after physical on-site diagnosis and requires human specialist confirmation."
+    },
+    {
+      "item": "Cancellation Before Slot Starts",
+      "fee_inr": 0,
+      "fee_type": "cancellation_policy",
+      "notes": "Free cancellation before the scheduled two-hour IST slot begins."
+    },
+    {
+      "item": "Rescheduling Before Slot Starts",
+      "fee_inr": 0,
+      "fee_type": "rescheduling_policy",
+      "notes": "Free rescheduling subject to slot and skill availability. Cannot overwrite confirmed bookings."
+    },
+    {
+      "item": "Spare Parts & Repair Labor",
+      "fee_inr": null,
+      "fee_type": "quoted_post_diagnosis_only",
+      "notes": "Final repair charges and spare parts costs are NOT fixed in advance and are UNKNOWN until a technician physically inspects the appliance. Always escalate repair cost questions to a human specialist."
+    },
+    {
+      "item": "Repair Warranty & Re-Visit Policy",
+      "fee_inr": null,
+      "fee_type": "warranty_summary",
+      "notes": "After an approved repair is completed, Shramii VoiceOps provides a 30-day workmanship re-visit policy for the exact same diagnosed fault (mock demo policy; excludes physical damage, power surges, water ingress, and unrelated new faults). Brand-specific third-party manufacturer warranties are NOT covered here and require human specialist verification."
+    }
+  ]
+}

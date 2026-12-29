@@ -1,0 +1,24 @@
+# Shramii VoiceOps — Assignment Requirements Checklist
+
+Final audit against `Shramii - AI-ML Interns Assignment (2).pdf` and `DEVELOPMENT_PLAN.md`.
+
+| # | Assignment Requirement | Evaluation Area | Primary File(s) | Status |
+|---|---|---|---|---|
+| 1 | 10 fictional visits, 3 technicians, 4 waiting-list entries (`11:00-13:00` full, `+91-90000-xxxxx`) | Data & Logic | `backend/app/database/seed.py` | **Verified Live** (PG counts `3/12/10/4`, `11:00-13:00` 3/3 occupied) |
+| 2 | Calling agent exact prompt: `"Press 1 to confirm tomorrow's visit, 2 to cancel, 3 to reschedule."` | Agent Flow (25) | `backend/app/agents/calling_agent.py` | **Verified Live** (pytest + browser Call Simulator DTMF `7`) |
+| 3 | Detail agent: EN / HI / Hinglish -> validated `DetailExtraction` JSON (`null` unknowns) | 8 Cases (30) / LangGraph (20) | `backend/app/agents/detail_agent.py`, `backend/app/rag/extractor.py`, `guardrails.py` | **Verified Live** (`gemini-3.5-flash-lite` + mock parity) |
+| 4 | Decision agent: schedule + waitlist eligibility + HITL escalation + concise 1-line reason | 8 Cases (30) / Agent Flow (25) | `backend/app/agents/decision_agent.py`, `backend/app/services/scheduling_service.py` | **Verified Live** (campaign + waitlist explicit-acceptance test) |
+| 5 | LangGraph `StateGraph`, conditional routing, bounded retries, `interrupt()` / `Command(resume=...)` | LangGraph, RAG & DBs (20) | `backend/app/graph/workflow.py`, `state.py`, `checkpointer.py` | **Verified Live** (`PostgresSaver`, 11 nodes / 25 edges, `docs/agent-flow.png`, HITL tests) |
+| 6 | LangChain model calls, prompts, structured output (`gemini` + `mock` parity) | LangGraph, RAG & DBs (20) | `backend/app/rag/llm_factory.py`, `prompts.py`, `extractor.py` | **Verified Live** (`gemini-3.5-flash-lite` in Docker) |
+| 7 | RAG over original FAQ + mock INR 249 inspection price list (NO fixed repair quotes), escalate unknown | LangGraph, RAG & DBs (20) | `data/faq/` (11 files, 20 docs), `backend/app/rag/vector_store.py`, `retriever.py`, `guardrails.py` | **Verified Live** (ChromaDB + Gemini plain-text answer + UI tester) |
+| 8 | LangSmith project `shramii-voiceops` with 1 success + 1 real failed trace | Observability | `backend/app/core/observability.py`, `scripts/verify_langsmith.py`, `docs/trace-links.md` | **Verified Ingested (AWS US)** — real success (`436929c7-...`) + failure (`e4d4c159-...` / `4e9bf566-...`) flushed to `https://aws.api.smith.langchain.com`; manual UI Share click pending for public evaluator links |
+| 9 | PostgreSQL schema (10 tables) + `btree_gist` exclusion + partial unique index + `SELECT ... FOR UPDATE` + SQL query | LangGraph, RAG & DBs (20) | `backend/app/models/orm.py`, `migrations/versions/0001_initial_schema.py`, `sql_queries.py` | **Verified Live** (Alembic + concurrency `Barrier` race + `TOMORROW_SCHEDULE_SQL` 12 rows) |
+| 10 | MongoDB collections (`call_transcripts`, `extracted_details`, `agent_decision_logs`) + human-attention query + outbox | LangGraph, RAG & DBs (20) | `backend/app/database/mongodb.py`, `outbox.py`, `sql_queries.py` | **Verified Live** (saved `VIS-009` doc + outbox partial-failure recovery test) |
+| 11 | All 8 mandatory test cases + isolated Test Lab + Pytest + Browser UI verification | 8 Cases (30) | `backend/tests/` (122 tests), `backend/app/services/test_lab_service.py`, `frontend/src/pages/TestLab.tsx` | **Verified Live** (`122/122` pytest + `8/8` UI Test Lab + `10/10` pages verified) |
+| 12 | Exactly 10 validated EN/HI/Hinglish fine-tuning JSONL examples | Clarity & Docs (10) | `data/fine_tuning_samples.jsonl` | **Verified Live** (`10/10` match `DetailExtraction`) |
+| 13 | One-page no-code integration design (Markdown + strictly 1-page PDF) | Integration Design (15) | `docs/integration-design.md`, `docs/integration-design.pdf` | **Verified** (1-page A4 landscape PDF, visually inspected) |
+| 14 | Agent flow diagram generated from actual compiled graph | Agent Flow (25) / Docs (10) | `docs/agent-flow.mmd`, `docs/agent-flow.png`, `docs/agent-flow.md` | **Verified** |
+| 15 | 3-minute demo video script (+ manual recording guide) | Clarity & Docs (10) | `docs/demo-script.md` | **Delivered** (manual screen recording remaining) |
+| 16 | 20-minute technical interview guide (30+ grounded Q&As) | Clarity & Docs (10) | `docs/interview-guide.md` (35 Q&As) | **Verified** |
+| 17 | Submission-ready `README.md` + `docs/architecture.md` + `docs/database-schema.md` | Clarity & Docs (10) | `README.md`, `docs/architecture.md`, `docs/database-schema.md` | **Verified** |
+| 18 | Docker Compose full-stack setup (`postgres`, `mongodb`, `backend`, `frontend`) | Working Flow (25) | `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | **Verified Live (Neural)** — all 4 containers healthy with `paraphrase-multilingual-MiniLM-L12-v2` (`fallback_active: false`) |
